@@ -41,7 +41,7 @@ export const BlockedCommentsList = ({ comments }: BlockedCommentsListProps) => {
             <p className="text-sm text-muted-foreground line-clamp-2">
               {comment.text}
             </p>
-            {comment.blockedBy && (
+            {comment && (
               <p className="text-xs text-destructive mt-2 flex items-center gap-1">
                 <Shield className="w-3 h-3" />
                 Blocked by {comment.blockedBy}

@@ -3,51 +3,59 @@ import Comment from "../models/comments.model.js";
 import BlockedWord from "../models/blocked.model.js";
 import User from "../models/users.model.js"; // للـ populate على admin_id
 
+
 export const getCommentStats = async (req, res) => {
   try {
     const latestLimit = parseInt(req.query.latestLimit) || 5;
 
     const now = new Date();
-    const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
+    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
 
-    // 1) عدد الكومنتات المحجوبة (status = 'blocked')
+    /* ===============================
+       Queries (run in parallel)
+    =============================== */
+
     const blockedCountPromise = Comment.countDocuments({ status: "Blocked" });
-
-    // 2) عدد جميع الكومنتات
     const totalCountPromise = Comment.countDocuments({});
 
-    // 3) آخر كومنتات محجوبة
+
+
     const latestBlockedPromise = Comment.find({ status: "Blocked" })
-      .sort({ createdAt: -1 })
-      .limit(latestLimit)
-      .select("_id status createdAt updatedAt")
-      .lean();
+        .sort({ createdAt: -1 })
+        .limit(latestLimit)
+        .select("_id status text username createdAt timestamp")
+        .lean();
 
-    // 4) الكلمات المحجوبة + الأدمن اللي أضافها (نستخدم BlockedWord + User)
-    const blockedWordsWithAdminPromise = BlockedWord.find({})
-      .populate({
-        path: "admin_id",
-        model: User,
-        select: "userName email",
-      })
-      .lean();
+    const blockedWordsPromise = BlockedWord.find({})
+        .select("text source")
+        .lean();
 
-    // 5) عدد الكومنتات المحجوبة خلال آخر 5 دقائق
+    const blockedWordsWithAdminPromise = BlockedWord.find({ source: "admin" })
+        .populate({
+          path: "admin_id",
+          model: User,
+          select: "userName email",
+        })
+        .lean();
+
     const blockedLast5Promise = Comment.countDocuments({
       status: "Blocked",
-      createdAt: { $gte: fiveMinutesAgo },
+      createdAt: { $gte: oneHourAgo },
     });
 
-    // 6) عدد كل الكومنتات خلال آخر 5 دقائق
     const totalLast5Promise = Comment.countDocuments({
-      createdAt: { $gte: fiveMinutesAgo },
+      createdAt: { $gte: oneHourAgo },
     });
 
-    // نشغل كل الوعود مع بعض
+    /* ===============================
+       Execute all promises
+    =============================== */
+
     const [
       blockedCount,
       totalCount,
-      latestBlocked,
+      latestBlockedRaw,
+      blockedWords,
       blockedWordsWithAdmin,
       blockedLast5,
       totalLast5,
@@ -55,36 +63,130 @@ export const getCommentStats = async (req, res) => {
       blockedCountPromise,
       totalCountPromise,
       latestBlockedPromise,
+      blockedWordsPromise,
       blockedWordsWithAdminPromise,
       blockedLast5Promise,
       totalLast5Promise,
     ]);
 
-    // 7) النِسَب الكلية وآخر 5 دقائق
+    /* ===============================
+       Enrich latestBlocked with blockedBy
+    =============================== */
+
+    const latestBlocked = latestBlockedRaw.map((comment) => {
+      // console.log("The comment is  :" , comment)
+      const textLower = comment.text.toLowerCase();
+      // console.log("The textLower is  :" , textLower)
+      // console.log("blockedWords is: ", blockedWords)
+      const matchedWord = blockedWords.find((word) =>
+          textLower.includes(word.text)
+      );
+      // console.log("The matchedWord is  :" , matchedWord)
+
+      let blockedBy = "system";
+      if (matchedWord && matchedWord.source === "admin") {
+        blockedBy = "admin";
+      }
+
+      return {
+        id: comment._id,
+        text: comment.text,
+        userName: comment.username,
+        status: comment.status,
+        blockedBy,
+        timestamp: comment.createdAt || new Date(comment.timestamp),
+      };
+    });
+
+    /* ===============================
+       Percentages
+    =============================== */
+
     const blockedPercentage =
-      totalCount === 0 ? 0 : (blockedCount / totalCount) * 100;
+        totalCount === 0 ? 0 : Math.round((blockedCount / totalCount) * 100);
 
     const blockedPercentageLast5 =
-      totalLast5 === 0 ? 0 : (blockedLast5 / totalLast5) * 100;
+        totalLast5 === 0 ? 0 : Math.round((blockedLast5 / totalLast5) * 100);
 
-    // نرجع JSON للفرونت
+    /* ===============================
+       Response
+    =============================== */
+
     return res.json({
-      // المتطلبات الأساسية
-      blockedCount,          // 1- Number of blocked comments
-      totalCount,            // 2- Number of all comments
-      latestBlocked,         // 3- Latest blocked comments (status + createdAt)
-      blockedPercentage,     // 5- Percentage of blocked messages
-
-      // 4- باستخدام BlockedWord + User
-      blockedWordsWithAdmin, // لكل كلمة محجوبة مين الأدمن اللي أضافها
-
-      // المتطلبات الإضافية (آخر 5 دقائق)
-      blockedLast5,          // Number of blocked comments in last 5 minutes
-      totalLast5,            // Number of total comments in last 5 minutes
-      blockedPercentageLast5 // "Toxicity" آخر 5 دقائق
+      blockedCount,
+      totalCount,
+      blockedPercentage,
+      latestBlocked,
+      blockedWordsWithAdmin,
+      blockedLast5,
+      totalLast5,
+      blockedPercentageLast5,
     });
   } catch (error) {
     console.error("getCommentStats error:", error);
     return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+
+
+export const getComments = async (req, res) => {
+  try {
+    // Load blocked words once
+    const blockedWords = await BlockedWord.find({}).lean();
+
+    // Load all comments once
+    const allCommentsRaw = await Comment.find({})
+        .sort({ createdAt: -1 })
+        .lean();
+
+    const allComments = [];
+    const blockedComments = [];
+    const normalComments = [];
+
+    for (const comment of allCommentsRaw) {
+      let blockedBy = null;
+
+      if (comment.status === "Blocked") {
+        const textLower = comment.text.toLowerCase();
+
+        const matchedWord = blockedWords.find((word) =>
+            textLower.includes(word.text)
+        );
+
+        blockedBy =
+            matchedWord && matchedWord.source === "admin"
+                ? "admin"
+                : "system";
+      }
+
+      const formattedComment = {
+        id: comment._id.toString(),
+        text: comment.text,
+        userName: comment.username,
+        status: comment.status === "Blocked" ? "blocked" : "normal",
+        blockedBy,
+        timestamp: comment.createdAt,
+      };
+
+      allComments.push(formattedComment);
+
+      if (formattedComment.status === "blocked") {
+        blockedComments.push(formattedComment);
+      } else {
+        normalComments.push(formattedComment);
+      }
+    }
+
+    return res.json({
+      allComments,
+      blockedComments,
+      normalComments,
+      totalBlocked: blockedComments.length,
+      latestBlocked: blockedComments.slice(0, 5),
+    });
+  } catch (error) {
+    console.error("getComments error:", error);
+    return res.status(500).json({ message: "Failed to load comments" });
   }
 };

@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 
 const Dashboard = () => {
   const { stats, isLoading, refreshComments } = useComments();
-
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
@@ -36,7 +35,10 @@ const Dashboard = () => {
           subtitle="All time"
           icon={MessageSquare}
           variant="primary"
-          trend={{ value: 12, isPositive: true }}
+          trend={{
+            value: stats.totalLast5,
+            isPositive: stats.totalLast5 > 0
+          }}
         />
         <StatsCard
           title="Blocked Comments"
@@ -44,7 +46,10 @@ const Dashboard = () => {
           subtitle="Moderated content"
           icon={ShieldAlert}
           variant="destructive"
-          trend={{ value: 8, isPositive: false }}
+          trend={{
+            value: stats.blockedLast5,
+            isPositive: stats.blockedLast5 > 0
+          }}
         />
         <StatsCard
           title="Block Rate"

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Comment, DashboardStats } from '@/types';
-import { generateMockComments, getMockStats } from '@/lib/mockData';
+import { fetchCommentStats } from "@/lib/api.ts";
 import { useAuth } from './AuthContext';
 
 interface CommentsContextType {
@@ -19,31 +19,34 @@ export const CommentsProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
   const [comments, setComments] = useState<Comment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-
-  const loadComments = () => {
-    setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setComments(generateMockComments());
+  const [stats, setStats] = useState<DashboardStats>({
+    totalComments: 0,
+    blockedComments: 0,
+    blockedPercentage: 0,
+    latestBlocked: [],
+    blockedLast5: 0,
+    totalLast5: 0
+  });
+  const loadStats = async () => {
+    try {
+      setIsLoading(true);
+      const statsData = await fetchCommentStats();
+      const res = await fetch("http://localhost:3000/comments");
+      const data = await res.json();
+      setStats(statsData);
+      setComments(data.allComments);
+    } catch (error) {
+      console.error("Failed to load stats", error);
+    } finally {
       setIsLoading(false);
-    }, 800);
+    }
   };
 
   useEffect(() => {
-    loadComments();
-    
-    // Simulate real-time updates with polling
+    loadStats();
+
     const interval = setInterval(() => {
-      if (Math.random() > 0.7) {
-        const newComment: Comment = {
-          id: `comment-${Date.now()}`,
-          text: 'New live comment incoming!',
-          userName: 'LiveUser' + Math.floor(Math.random() * 100),
-          status: 'normal',
-          timestamp: new Date(),
-        };
-        setComments(prev => [newComment, ...prev]);
-      }
+      loadStats();
     }, 10000);
 
     return () => clearInterval(interval);
@@ -73,22 +76,21 @@ export const CommentsProvider = ({ children }: { children: ReactNode }) => {
     setComments(prev => prev.filter(c => c.id !== id));
   };
 
-  const stats = getMockStats(comments);
 
   return (
-    <CommentsContext.Provider
-      value={{
-        comments,
-        stats,
-        isLoading,
-        blockComment,
-        unblockComment,
-        deleteComment,
-        refreshComments: loadComments,
-      }}
-    >
-      {children}
-    </CommentsContext.Provider>
+      <CommentsContext.Provider
+          value={{
+            comments, // you can later connect this to backend too
+            stats,
+            isLoading,
+            blockComment,
+            unblockComment,
+            deleteComment,
+            refreshComments: loadStats,
+          }}
+      >
+        {children}
+      </CommentsContext.Provider>
   );
 };
 

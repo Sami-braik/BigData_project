@@ -48,11 +48,27 @@ const Comments = () => {
     setCurrentPage(1);
   };
 
-  const handleBlock = (id: string) => {
-    blockComment(id);
-    toast.success('Comment blocked', {
-      description: 'The comment has been blocked successfully',
-    });
+  const handleBlock = async (id: string) => {
+    try {
+      const admin = JSON.parse(localStorage.getItem("auth_user") || "{}");
+
+      await fetch("http://localhost:3000/block-comment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          commentId: id,
+          adminId: admin.id,
+        }),
+      });
+
+      toast.success("Comment blocked", {
+        description: "The comment has been blocked successfully",
+      });
+
+      refreshComments(); // 🔥 reload from backend
+    } catch (error) {
+      toast.error("Failed to block comment");
+    }
   };
 
   const handleUnblock = (id: string) => {
