@@ -21,7 +21,7 @@ export const getCommentStats = async (req, res) => {
 
 
     const latestBlockedPromise = Comment.find({ status: "Blocked" })
-        .sort({ createdAt: -1 })
+        .sort({ updatedAt: -1 })
         .limit(latestLimit)
         .select("_id status text username createdAt timestamp")
         .lean();
