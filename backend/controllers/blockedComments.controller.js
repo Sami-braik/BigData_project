@@ -5,14 +5,12 @@ export const blockCommentByAdmin = async (req, res) => {
     const { commentId, adminId } = req.body;
 
     try {
-        // 1️⃣ Find comment
         const comment = await Comment.findById(commentId).lean();
 
         if (!comment) {
             return res.status(404).json({ message: "Comment not found" });
         }
 
-        // 2️⃣ Add comment text to blocked list
         const textLower = comment.text.toLowerCase();
 
         await BlockedWord.findOneAndUpdate(
@@ -25,7 +23,6 @@ export const blockCommentByAdmin = async (req, res) => {
             { upsert: true }
         );
 
-        // 3️⃣ Update comment status ONLY
         await Comment.updateOne(
             { _id: commentId },
             { $set: { status: "Blocked" } }
