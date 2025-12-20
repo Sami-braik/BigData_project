@@ -46,8 +46,8 @@ export const StatsCard = ({
               trend.isPositive ? 'text-success' : 'text-destructive'
             )}>
               <span>{trend.isPositive ? '↑' : '↓'}</span>
-              <span>{trend.value}%</span>
-              <span className="text-muted-foreground">vs last week</span>
+              <span>{trend.value}</span>
+              <span className="text-muted-foreground">vs last 1 h</span>
             </div>
           )}
         </div>

@@ -61,13 +61,13 @@ export const CommentsTable = ({
     setSelectedComment(null);
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <RefreshCw className="w-8 h-8 text-primary animate-spin" />
-      </div>
-    );
-  }
+  // if (isLoading) {
+  //   return (
+  //     <div className="flex items-center justify-center py-20">
+  //       <RefreshCw className="w-8 h-8 text-primary animate-spin" />
+  //     </div>
+  //   );
+  // }
 
   if (comments.length === 0) {
     return (
