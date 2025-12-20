@@ -19,7 +19,7 @@ const blockedWordSchema = new mongoose.Schema(
             ref: "User"
         }
     },
-    { timestamps: true }
+    { timestamps: true, collection: 'Blocked_List' }
 );
 
 const BlockedWord = mongoose.model("BlockedWord", blockedWordSchema);
