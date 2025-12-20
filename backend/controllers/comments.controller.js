@@ -132,10 +132,8 @@ export const getCommentStats = async (req, res) => {
 
 export const getComments = async (req, res) => {
   try {
-    // Load blocked words once
     const blockedWords = await BlockedWord.find({}).lean();
 
-    // Load all comments once
     const allCommentsRaw = await Comment.find({})
         .sort({ createdAt: -1 })
         .lean();

@@ -6,24 +6,20 @@ export const login = async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        // 1️⃣ Validate input
         if (!email || !password) {
             return res.status(400).json({ message: "Email and password are required" });
         }
 
-        // 2️⃣ Check user
         const user = await User.findOne({ email });
         if (!user) {
             return res.status(401).json({ message: "Invalid credentials" });
         }
 
-        // 3️⃣ Compare password
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
             return res.status(401).json({ message: "Invalid credentials" });
         }
 
-        // 4️⃣ Generate token
         const token = jwt.sign(
             {
                 id: user._id,
@@ -33,7 +29,6 @@ export const login = async (req, res) => {
             { expiresIn: "7d" }
         );
 
-        // 5️⃣ Response
         res.json({
             message: "Login successful",
             token,

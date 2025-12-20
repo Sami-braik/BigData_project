@@ -7,7 +7,7 @@ const blockedWordSchema = new mongoose.Schema(
             required: true,
             trim: true,
             lowercase: true,
-            unique: true, // prevents duplicates like "shit" twice
+            unique: true, 
         },
         source: {
             type: String,
